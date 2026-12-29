@@ -27,14 +27,23 @@ load _helpers
 
 @test "configmap: a v2 config is refused" {
     cd $(chart_dir)
-    for section in integrations api matrix; do
+    for setting in integrations api matrix.access_token; do
         run helm template \
             --set 'configMap.create=true' \
-            --set "configMap.data.${section}.foo=bar" \
+            --set "configMap.data.${setting}=bar" \
             .
         [ "$status" -eq 1 ]
-        [[ "$output" == *"configMap.data.${section} is from Incident Bot v2"* ]]
+        [[ "$output" == *"configMap.data.${setting} is from Incident Bot v2"* ]]
     done
+}
+
+@test "configmap: a v3 config for Matrix is accepted" {
+    cd $(chart_dir)
+    run helm template \
+        --set 'configMap.create=true' \
+        --set 'configMap.data.matrix.homeserver=https://matrix.example.com' \
+        .
+    [ "$status" -eq 0 ]
 }
 
 @test "configmap: changing it restarts the pod" {
