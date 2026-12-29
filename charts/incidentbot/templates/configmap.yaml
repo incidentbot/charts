@@ -1,4 +1,5 @@
 {{- if .Values.configMap.create }}
+{{- include "incident-bot.refuseOldConfig" . }}
 ---
 apiVersion: v1
 kind: ConfigMap

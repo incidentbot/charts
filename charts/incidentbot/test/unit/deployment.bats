@@ -170,7 +170,7 @@ load _helpers
         --show-only templates/deployment.yaml \
         . | tee /dev/stderr |
         yq -r '.spec.template.spec.containers[0].livenessProbe.httpGet.port' | tee /dev/stderr)
-    [ "${actual}" = "3000" ]
+    [ "${actual}" = "http" ]
 
     local actual=$(helm template \
         --show-only templates/deployment.yaml \
@@ -194,17 +194,51 @@ load _helpers
         --show-only templates/deployment.yaml \
         . | tee /dev/stderr |
         yq -r '.spec.template.spec.containers[0].readinessProbe.httpGet.path' | tee /dev/stderr)
-    [ "${actual}" = "/health" ]
+    [ "${actual}" = "/ready" ]
 
     local actual=$(helm template \
         --show-only templates/deployment.yaml \
         . | tee /dev/stderr |
         yq -r '.spec.template.spec.containers[0].readinessProbe.httpGet.port' | tee /dev/stderr)
+    [ "${actual}" = "http" ]
+}
+
+@test "deployment: the first start has time for migrations" {
+    cd $(chart_dir)
+    local probe=$(helm template \
+        --show-only templates/deployment.yaml \
+        --set 'healthCheck.startupSeconds=600' \
+        . | yq '.spec.template.spec.containers[0].startupProbe')
+    [ "$(echo "$probe" | yq '.periodSeconds * .failureThreshold')" = "600" ]
+}
+
+@test "deployment: the container port does not follow the service port" {
+    cd $(chart_dir)
+    local actual=$(helm template \
+        --show-only templates/deployment.yaml \
+        --set 'service.port=80' \
+        . | yq '.spec.template.spec.containers[0].ports[0].containerPort')
     [ "${actual}" = "3000" ]
+}
+
+@test "deployment: two versions never run at once" {
+    cd $(chart_dir)
+    local actual=$(helm template \
+        --show-only templates/deployment.yaml \
+        . | yq '.spec.strategy.type')
+    [ "${actual}" = "Recreate" ]
 }
 
 #--------------------------------------------------------------------
 # Images
+
+@test "deployment: the image defaults to the version of the chart" {
+    cd $(chart_dir)
+    local actual=$(helm template \
+        --show-only templates/deployment.yaml \
+        . | yq '.spec.template.spec.containers[0].image')
+    [ "${actual}" = "ghcr.io/incidentbot/incidentbot:$(yq '.appVersion' Chart.yaml)" ]
+}
 
 @test "deployment: override image tag" {
     cd $(chart_dir)
