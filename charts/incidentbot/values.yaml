@@ -6,13 +6,16 @@ affinity: {}
 
 args: []
 
-# Optional explicit command override. If empty, command is derived from appMode.
+# Overrides the command of the image.
 command: []
 
+# Your config.yaml. The bot restarts when it changes. Keep secrets out of it.
 configMap:
   create: false
   data: {}
 
+# For trying the bot out. Its data is gone when its pod restarts. Use your own Postgres
+# for anything you want to keep.
 database:
   enabled: false
   user: incident_bot
@@ -20,10 +23,14 @@ database:
 
 deploymentAnnotations: {}
 
+# A Secret you create, for SLACK_APP_TOKEN, SLACK_BOT_TOKEN, POSTGRES_PASSWORD,
+# SECRET_KEY and the secrets of your add-ons.
 envFromSecret:
   enabled: false
   secretName:
 
+# Everything that is not secret, such as POSTGRES_HOST, POSTGRES_DB, POSTGRES_USER and
+# OWNER_USER_IDS.
 envVars: {}
 
 extraContainers: []
@@ -32,20 +39,27 @@ extraPodLabels: {}
 
 healthCheck:
   enabled: true
+  # Fails when the process hangs. Kubernetes then restarts it.
   path: /health
+  # Also fails when the database cannot be reached.
+  readinessPath: /ready
   scheme: HTTP
+  # How long the first start may take, with database migrations.
+  startupSeconds: 300
   initialDelaySeconds: 10
   periodSeconds: 30
   timeoutSeconds: 1
 
 image:
   repository: ghcr.io/incidentbot/incidentbot
-  pullPolicy: Always
-  # CalVer format: YYYY.MM.DD (e.g. 2026.06.01) or sha-<short>
-  tag: latest
+  pullPolicy: IfNotPresent
+  # Defaults to the version this chart was made for. This chart needs v3 or newer.
+  tag: ''
 
 imagePullSecrets: []
 
+# Only for the API, MCP and Matrix widgets. Slack does not need it. Also needs
+# service.enabled.
 ingress:
   enabled: false
   className: ''

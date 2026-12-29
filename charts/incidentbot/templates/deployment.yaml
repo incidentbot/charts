@@ -11,14 +11,23 @@ metadata:
   {{- end }}
 spec:
   replicas: {{ default 1 .Values.replicaCount }}
+  # Two versions must not run on one database.
+  strategy:
+    type: Recreate
+    rollingUpdate: null
   selector:
     matchLabels:
       {{- include "incident-bot.selectorLabels" . | nindent 6 }}
   template:
     metadata:
-      {{- with .Values.podAnnotations }}
+      {{- if or .Values.podAnnotations .Values.configMap.create }}
       annotations:
+        {{- if .Values.configMap.create }}
+        checksum/config: {{ toYaml .Values.configMap.data | sha256sum }}
+        {{- end }}
+        {{- with .Values.podAnnotations }}
         {{- toYaml . | nindent 8 }}
+        {{- end }}
       {{- end }}
       labels:
         {{- include "incident-bot.selectorLabels" . | nindent 8 }}
@@ -49,7 +58,7 @@ spec:
           {{- end }}
           ports:
             - name: http
-              containerPort: {{ .Values.service.port }}
+              containerPort: 3000
               protocol: TCP
           {{- if (or (.Values.envVars) (.Values.configMap.create) ) }}
           env:
@@ -66,18 +75,26 @@ spec:
           {{- end }}
           {{- if .Values.healthCheck.enabled }}
           {{- with .Values.healthCheck }}
+          startupProbe:
+            httpGet:
+              path: {{ .path }}
+              port: http
+              scheme: {{ .scheme | default "HTTP" }}
+            periodSeconds: 5
+            timeoutSeconds: {{ .timeoutSeconds | default 1 }}
+            failureThreshold: {{ div (.startupSeconds | default 300) 5 }}
           livenessProbe:
             httpGet:
               path: {{ .path }}
-              port: {{ $.Values.service.port }}
+              port: http
               scheme: {{ .scheme | default "HTTP" }}
             initialDelaySeconds: {{ .initialDelaySeconds | default 30 }}
             periodSeconds: {{ .periodSeconds | default 30 }}
             timeoutSeconds: {{ .timeoutSeconds | default 1 }}
           readinessProbe:
             httpGet:
-              path: {{ .path }}
-              port: {{ $.Values.service.port }}
+              path: {{ .readinessPath | default "/ready" }}
+              port: http
               scheme: {{ .scheme | default "HTTP" }}
             initialDelaySeconds: {{ .initialDelaySeconds | default 30 }}
             periodSeconds: {{ .periodSeconds | default 30 }}

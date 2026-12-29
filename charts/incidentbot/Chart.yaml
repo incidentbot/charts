@@ -5,5 +5,5 @@ maintainers:
   - name: Scott Hawkins
     email: scott@echoboomer.net
 type: application
-version: 3.0.3
-appVersion: 'latest'
+version: 4.0.0-rc.1
+appVersion: '3.0.0-rc.1'

@@ -83,6 +83,18 @@ Rendered environment variables
 {{- end }}
 
 {{/*
+Stop here with a v2 config. The bot would refuse it too, but only after the old one
+was stopped.
+*/}}
+{{- define "incident-bot.refuseOldConfig" -}}
+{{- range $name := list "integrations" "api" "matrix" }}
+{{- if hasKey ($.Values.configMap.data | default dict) $name }}
+{{- fail (printf "configMap.data.%s is from Incident Bot v2. Convert your config first: https://github.com/incidentbot/incidentbot/blob/main/docs/upgrading-to-v3.md" $name) }}
+{{- end }}
+{{- end }}
+{{- end }}
+
+{{/*
 Rendered base image
 */}}
 {{- define "incident-bot.image.rendered" -}}
